@@ -1,6 +1,6 @@
 module github.com/little-angry-clouds/yabe
 
-go 1.26.4
+go 1.26.11
 
 require (
 	github.com/lib/pq v1.12.3
