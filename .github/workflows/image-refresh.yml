@@ -30,7 +30,7 @@ jobs:
           load: true
           tags: yabe:scan
       - name: Scan for fixable HIGH and CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@v0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: yabe:scan
           severity: HIGH,CRITICAL
