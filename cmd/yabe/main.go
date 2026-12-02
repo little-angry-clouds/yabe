@@ -3,39 +3,61 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
-	_ "github.com/lib/pq"
+	_ "github.com/lib/pq" // PostgreSQL driver
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/little-angry-clouds/yabe/internal/collector"
 )
 
+const dsnEnv = "YABE_DATABASE_URL"
+
+// loadDSN returns the connection URL from file when given, or from the environment otherwise.
+func loadDSN(file string, getenv func(string) string) (string, error) {
+	dsn := getenv(dsnEnv)
+	if file != "" {
+		b, err := os.ReadFile(file) // #nosec G304 -- the path is an operator-supplied flag
+		if err != nil {
+			return "", fmt.Errorf("reading the database URL file: %w", err)
+		}
+		dsn = strings.TrimSpace(string(b))
+	}
+	if dsn == "" {
+		return "", errors.New("set " + dsnEnv + " or --database.url-file")
+	}
+	return dsn, nil
+}
+
+// newHandler serves /metrics from reg and a short index page.
+func newHandler(reg *prometheus.Registry) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	mux.HandleFunc("/{$}", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("YABE - Yet Another Bacula Exporter: see /metrics\n"))
+	})
+	return mux
+}
+
 func main() {
 	listen := flag.String("web.listen-address", ":9180", "Address to expose metrics on.")
-	dsnFile := flag.String("database.url-file", "", "File with the PostgreSQL connection URL (default: environment variable YABE_DATABASE_URL).")
+	dsnFile := flag.String("database.url-file", "", "File with the PostgreSQL connection URL (default: environment variable "+dsnEnv+").")
 	timeout := flag.Duration("database.timeout", 15*time.Second, "Timeout of the catalog queries on each scrape.")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
-	dsn := os.Getenv("YABE_DATABASE_URL")
-	if *dsnFile != "" {
-		b, err := os.ReadFile(*dsnFile)
-		if err != nil {
-			log.Error("reading the database URL file", "error", err)
-			os.Exit(1)
-		}
-		dsn = strings.TrimSpace(string(b))
-	}
-	if dsn == "" {
-		log.Error("set YABE_DATABASE_URL or --database.url-file")
+	dsn, err := loadDSN(*dsnFile, os.Getenv)
+	if err != nil {
+		log.Error("configuration", "error", err)
 		os.Exit(1)
 	}
 
@@ -49,13 +71,8 @@ func main() {
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(collector.New(collector.SQLStore{DB: db}, *timeout, log))
 
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
-	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("YABE - Yet Another Bacula Exporter: see /metrics\n"))
-	})
 	log.Info("listening", "address", *listen)
-	srv := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: *listen, Handler: newHandler(reg), ReadHeaderTimeout: 10 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		log.Error("serving", "error", err)
 		os.Exit(1)

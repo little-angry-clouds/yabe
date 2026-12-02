@@ -58,8 +58,8 @@ docker run -p 9180:9180 -e YABE_DATABASE_URL=... ghcr.io/little-angry-clouds/yab
 ## Development
 
 ```sh
-go test ./...
-go build ./cmd/yabe
+make lint test build      # golangci-lint, unit tests with the race detector, binary
+make integration-test     # needs YABE_TEST_DATABASE_URL pointing to a PostgreSQL server
 ```
 
 ## License

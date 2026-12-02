@@ -1,0 +1,29 @@
+version: "2"
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - gosec
+    - bodyclose
+    - rowserrcheck
+    - sqlclosecheck
+    - misspell
+    - unparam
+    - unconvert
+    - gocritic
+    - revive
+    - prealloc
+    - errorlint
+    - noctx
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [gosec, errcheck]
+formatters:
+  enable:
+    - goimports
+    - gofmt

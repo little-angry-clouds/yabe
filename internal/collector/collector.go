@@ -28,10 +28,11 @@ type Collector struct {
 // New returns a Collector that queries store on every scrape, with the given query timeout.
 func New(store Store, timeout time.Duration, log *slog.Logger) *Collector {
 	lbl := []string{"job", "client"}
+	infoLbl := []string{"job", "client", "level", "status"}
 	return &Collector{
 		store: store, timeout: timeout, log: log,
 		up:          prometheus.NewDesc(namespace+"_up", "1 if the last query to the Bacula catalog succeeded.", nil, nil),
-		lastRunInfo: prometheus.NewDesc(namespace+"_job_last_run_info", "Level and status of the latest run of a job (value is always 1). Status is the Bacula JobStatus code: T OK, W OK with warnings, E/e/f error, A canceled, I incomplete.", append(lbl, "level", "status"), nil),
+		lastRunInfo: prometheus.NewDesc(namespace+"_job_last_run_info", "Level and status of the latest run of a job (value is always 1). Status is the Bacula JobStatus code: T OK, W OK with warnings, E/e/f error, A canceled, I incomplete.", infoLbl, nil),
 		lastRunTime: prometheus.NewDesc(namespace+"_job_last_run_start_timestamp_seconds", "Start time of the latest run of a job, in Unix seconds.", lbl, nil),
 		lastBytes:   prometheus.NewDesc(namespace+"_job_last_run_bytes", "Bytes saved by the latest run of a job.", lbl, nil),
 		lastFiles:   prometheus.NewDesc(namespace+"_job_last_run_files", "Files saved by the latest run of a job.", lbl, nil),
@@ -40,12 +41,14 @@ func New(store Store, timeout time.Duration, log *slog.Logger) *Collector {
 	}
 }
 
+// Describe sends the descriptions of all the metrics of the exporter.
 func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	for _, d := range []*prometheus.Desc{c.up, c.lastRunInfo, c.lastRunTime, c.lastBytes, c.lastFiles, c.running, c.lastSuccess} {
 		ch <- d
 	}
 }
 
+// Collect queries the catalog and sends the metrics; on a query error it only reports bacula_up 0.
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
