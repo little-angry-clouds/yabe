@@ -52,7 +52,8 @@ export YABE_DATABASE_URL='postgres://yabe:secret@db.example:5432/bacula?sslmode=
 | `--database.url-file` | | file with the connection URL, instead of the environment variable |
 | `--database.timeout` | `15s` | timeout of the queries on each scrape |
 
-Container image: `ghcr.io/little-angry-clouds/yabe`.
+Container image: `ghcr.io/little-angry-clouds/yabe`. Pin a release (`:X.Y.Z`) in production; `:X.Y` and `:latest`
+follow the newest patch and release, and `:main` follows the development branch.
 
 ```sh
 docker run -p 9180:9180 --env-file yabe.env ghcr.io/little-angry-clouds/yabe:<tag>   # yabe.env: YABE_DATABASE_URL=...
@@ -64,6 +65,17 @@ docker run -p 9180:9180 --env-file yabe.env ghcr.io/little-angry-clouds/yabe:<ta
 make lint test build      # golangci-lint, unit tests with the race detector, binary
 make integration-test     # needs YABE_TEST_DATABASE_URL pointing to a PostgreSQL server
 ```
+
+## Releases
+
+Versions follow [semver](https://semver.org). Pushing a tag `vX.Y.Z` runs the full CI, publishes the image as `:X.Y.Z`,
+`:X.Y` and `:latest`, and creates the GitHub release with generated notes:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+The weekly `image-refresh` workflow rebuilds `main` and the latest release with fresh base images and a vulnerability scan.
 
 ## License
 

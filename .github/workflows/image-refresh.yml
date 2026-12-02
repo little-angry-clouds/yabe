@@ -1,6 +1,7 @@
 name: image-refresh
 # Rebuilds the image from scratch every week so it picks up the latest security
 # fixes of the base images and of the Go toolchain, even when the code does not change.
+# It refreshes `main` and the latest release (its X.Y.Z, X.Y and latest tags).
 on:
   schedule:
     - cron: "17 5 * * 1"
@@ -8,7 +9,32 @@ on:
 permissions:
   contents: read
 jobs:
+  refs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          latest="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          matrix='[{"ref":"main","tags":"main weekly"}]'
+          if [ -n "$latest" ]; then
+            v="${latest#v}"
+            matrix="$(jq -cn --arg ref "$latest" --arg v "$v" --argjson m "$matrix" \
+              '$m + [{ref: $ref, tags: "\($v) \($v | split(".")[0:2] | join(".")) latest"}]')"
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
   refresh:
+    needs: refs
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.refs.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: image-publish
@@ -18,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ matrix.ref }}
       - name: Build the image once, without cache and with fresh bases
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -43,8 +69,9 @@ jobs:
       - name: Push the scanned image
         env:
           REPO: ghcr.io/${{ github.repository }}
+          TAGS: ${{ matrix.tags }}
         run: |
-          for tag in main weekly; do
+          for tag in $TAGS; do
             docker tag yabe:refresh "$REPO:$tag"
             docker push "$REPO:$tag"
           done
