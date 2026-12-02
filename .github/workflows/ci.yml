@@ -66,7 +66,7 @@ jobs:
       - name: Build the image
         run: docker build -t yabe:ci .
       - name: Scan for fixable HIGH and CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: yabe:ci
           severity: HIGH,CRITICAL
@@ -95,7 +95,7 @@ jobs:
           tags: yabe:publish
           labels: ${{ steps.meta.outputs.labels }}
       - name: Scan the image that will be published
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: yabe:publish
           severity: HIGH,CRITICAL
