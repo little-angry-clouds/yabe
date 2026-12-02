@@ -1,0 +1,67 @@
+# YABE — Yet Another Bacula Exporter
+
+Prometheus exporter that reports the state of [Bacula](https://www.bacula.org/) backup jobs by reading
+the PostgreSQL catalog. It answers two questions without opening Bacula: did the last run of each job
+fail, and when was the last successful backup of each client?
+
+Inspired by [funbox/bacula_exporter](https://github.com/funbox/bacula_exporter) (MIT); YABE is a separate
+implementation that adds the latest successful run per job and client.
+
+## Metrics
+
+Labels: `job` (Bacula job name) and `client` (Bacula client name). Only backup jobs (`Type = 'B'`) count.
+
+| Metric | Meaning |
+|---|---|
+| `bacula_up` | 1 if the catalog query succeeded |
+| `bacula_job_last_run_info{level,status}` | latest run; `status` is the Bacula `JobStatus` code (`T` OK, `W` OK with warnings, `E`/`e`/`f` error, `A` canceled, `I` incomplete) |
+| `bacula_job_last_run_start_timestamp_seconds` | start of the latest run |
+| `bacula_job_last_run_bytes`, `bacula_job_last_run_files` | size of the latest run |
+| `bacula_job_running` | 1 while the latest run is still running |
+| `bacula_job_last_success_timestamp_seconds` | end of the latest run with status `T` or `W` (absent if the job never succeeded) |
+
+Example alerts:
+
+```yaml
+- alert: BaculaJobFailed
+  expr: bacula_job_last_run_info{status=~"E|e|f|A|I"} == 1
+- alert: BaculaBackupStale
+  expr: time() - bacula_job_last_success_timestamp_seconds > 26 * 3600
+- alert: BaculaExporterDown
+  expr: bacula_up == 0
+```
+
+A job that has never succeeded has no `bacula_job_last_success_timestamp_seconds`; alert on it with
+`bacula_job_last_run_info unless on(job, client) bacula_job_last_success_timestamp_seconds`.
+
+## Usage
+
+The exporter needs a read-only PostgreSQL user on the Bacula catalog (`SELECT` on `job` and `client`).
+
+```sh
+export YABE_DATABASE_URL='postgres://yabe:secret@db.example:5432/bacula?sslmode=disable'
+./yabe                       # serves /metrics on :9180
+```
+
+| Flag | Default | |
+|---|---|---|
+| `--web.listen-address` | `:9180` | listen address |
+| `--database.url-file` | | file with the connection URL, instead of the environment variable |
+| `--database.timeout` | `15s` | timeout of the queries on each scrape |
+
+Container image: `ghcr.io/little-angry-clouds/yabe`.
+
+```sh
+docker run -p 9180:9180 -e YABE_DATABASE_URL=... ghcr.io/little-angry-clouds/yabe:<tag>
+```
+
+## Development
+
+```sh
+go test ./...
+go build ./cmd/yabe
+```
+
+## License
+
+GPL-3.0 (see `LICENSE`).
