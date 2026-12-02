@@ -60,12 +60,13 @@ FROM Job j JOIN Client c ON c.ClientId = j.ClientId
 WHERE j.Type = 'B' AND j.JobStatus IN (` + statusSuccessList + `) AND j.EndTime IS NOT NULL
 GROUP BY j.Name, c.Name`
 
+// LastRuns returns the latest run of every backup job on every client.
 func (s SQLStore) LastRuns(ctx context.Context) ([]LastRun, error) {
 	rows, err := s.DB.QueryContext(ctx, lastRunsQuery)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []LastRun
 	for rows.Next() {
 		var r LastRun
@@ -77,12 +78,13 @@ func (s SQLStore) LastRuns(ctx context.Context) ([]LastRun, error) {
 	return out, rows.Err()
 }
 
+// LastSuccesses returns the end of the latest successful run of every backup job on every client.
 func (s SQLStore) LastSuccesses(ctx context.Context) ([]LastSuccess, error) {
 	rows, err := s.DB.QueryContext(ctx, lastSuccessesQuery)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []LastSuccess
 	for rows.Next() {
 		var r LastSuccess

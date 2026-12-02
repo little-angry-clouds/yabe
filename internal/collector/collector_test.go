@@ -62,3 +62,12 @@ bacula_up 0
 		t.Fatal(err)
 	}
 }
+
+func TestCollectInvalidUTF8DoesNotPanic(t *testing.T) {
+	c := New(fakeStore{
+		runs: []LastRun{{Job: "caf\xe9", Client: "web", Level: "F", Status: "T", StartTime: time.Unix(1, 0)}},
+	}, time.Second, quiet)
+	if got := testutil.CollectAndCount(c, "bacula_job_last_run_info"); got != 1 {
+		t.Fatalf("got %d series, want 1 with the label made valid", got)
+	}
+}
