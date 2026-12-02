@@ -1,5 +1,11 @@
 # YABE — Yet Another Bacula Exporter
 
+> [!WARNING]
+> **This project is vibe-coded.** Nearly all of the code, tests, CI and documentation were written by an AI
+> coding assistant under human direction. A human reviews and merges the changes, and CI plus a security audit
+> back them, but the code has not had the scrutiny of a mature, hand-written project. Read the code before
+> trusting it with your backup monitoring, run it with a read-only database role, and expect rough edges.
+
 Prometheus exporter that reports the state of [Bacula](https://www.bacula.org/) backup jobs by reading
 the PostgreSQL catalog. It answers two questions without opening Bacula: did the last run of each job
 fail, and when was the last successful backup of each client?
