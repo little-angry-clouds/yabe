@@ -1,3 +1,5 @@
+GOVULNCHECK_VERSION = v1.1.4
+
 .PHONY: all lint test integration-test vuln build image
 
 all: lint test build
@@ -13,7 +15,7 @@ integration-test:
 	go test -race -tags integration ./...
 
 vuln:
-	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o yabe ./cmd/yabe

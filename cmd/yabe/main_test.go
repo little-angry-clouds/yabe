@@ -19,6 +19,10 @@ func TestLoadDSN(t *testing.T) {
 	if err := os.WriteFile(file, []byte("postgres://from-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	empty := filepath.Join(t.TempDir(), "empty")
+	if err := os.WriteFile(empty, []byte(" \n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		name, file string
 		env        map[string]string
@@ -27,6 +31,7 @@ func TestLoadDSN(t *testing.T) {
 	}{
 		{"environment", "", map[string]string{dsnEnv: "postgres://from-env"}, "postgres://from-env", false},
 		{"file wins and is trimmed", file, map[string]string{dsnEnv: "postgres://from-env"}, "postgres://from-file", false},
+		{"empty file", empty, map[string]string{dsnEnv: "postgres://from-env"}, "", true},
 		{"nothing set", "", nil, "", true},
 		{"missing file", filepath.Join(t.TempDir(), "absent"), nil, "", true},
 	}

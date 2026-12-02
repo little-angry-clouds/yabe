@@ -30,6 +30,9 @@ func loadDSN(file string, getenv func(string) string) (string, error) {
 			return "", fmt.Errorf("reading the database URL file: %w", err)
 		}
 		dsn = strings.TrimSpace(string(b))
+		if dsn == "" {
+			return "", errors.New("the database URL file is empty")
+		}
 	}
 	if dsn == "" {
 		return "", errors.New("set " + dsnEnv + " or --database.url-file")
