@@ -3,6 +3,7 @@ package collector
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -69,19 +70,30 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 }
 
 func (c *Collector) emit(ch chan<- prometheus.Metric, runs []LastRun, successes []LastSuccess) {
-	g := prometheus.GaugeValue
+	const gauge = prometheus.GaugeValue
+	send := func(desc *prometheus.Desc, v float64, labels ...string) {
+		for i := range labels {
+			labels[i] = strings.ToValidUTF8(labels[i], "\uFFFD") // catalogs with SQL_ASCII encoding can hold any byte
+		}
+		m, err := prometheus.NewConstMetric(desc, gauge, v, labels...)
+		if err != nil {
+			c.log.Error("building a metric", "error", err)
+			return
+		}
+		ch <- m
+	}
 	for _, r := range runs {
-		ch <- prometheus.MustNewConstMetric(c.lastRunInfo, g, 1, r.Job, r.Client, r.Level, r.Status)
-		ch <- prometheus.MustNewConstMetric(c.lastRunTime, g, float64(r.StartTime.Unix()), r.Job, r.Client)
-		ch <- prometheus.MustNewConstMetric(c.lastBytes, g, float64(r.Bytes), r.Job, r.Client)
-		ch <- prometheus.MustNewConstMetric(c.lastFiles, g, float64(r.Files), r.Job, r.Client)
+		send(c.lastRunInfo, 1, r.Job, r.Client, r.Level, r.Status)
+		send(c.lastRunTime, float64(r.StartTime.Unix()), r.Job, r.Client)
+		send(c.lastBytes, float64(r.Bytes), r.Job, r.Client)
+		send(c.lastFiles, float64(r.Files), r.Job, r.Client)
 		running := 0.0
 		if r.Running {
 			running = 1
 		}
-		ch <- prometheus.MustNewConstMetric(c.running, g, running, r.Job, r.Client)
+		send(c.running, running, r.Job, r.Client)
 	}
 	for _, s := range successes {
-		ch <- prometheus.MustNewConstMetric(c.lastSuccess, g, float64(s.EndTime.Unix()), s.Job, s.Client)
+		send(c.lastSuccess, float64(s.EndTime.Unix()), s.Job, s.Client)
 	}
 }

@@ -36,6 +36,9 @@ A job that has never succeeded has no `bacula_job_last_success_timestamp_seconds
 
 ## Usage
 
+The exporter has no TLS or authentication: bind it to a private address (`--web.listen-address`) and restrict who can reach it.
+Use `sslmode=verify-full` when the database is not on the same host.
+
 The exporter needs a read-only PostgreSQL user on the Bacula catalog (`SELECT` on `job` and `client`).
 
 ```sh
@@ -52,7 +55,7 @@ export YABE_DATABASE_URL='postgres://yabe:secret@db.example:5432/bacula?sslmode=
 Container image: `ghcr.io/little-angry-clouds/yabe`.
 
 ```sh
-docker run -p 9180:9180 -e YABE_DATABASE_URL=... ghcr.io/little-angry-clouds/yabe:<tag>
+docker run -p 9180:9180 --env-file yabe.env ghcr.io/little-angry-clouds/yabe:<tag>   # yabe.env: YABE_DATABASE_URL=...
 ```
 
 ## Development

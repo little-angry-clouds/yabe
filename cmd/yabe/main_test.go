@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -48,7 +49,7 @@ func TestLoadDSN(t *testing.T) {
 func TestHandler(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "bacula_up"}, func() float64 { return 1 }))
-	h := newHandler(reg)
+	h := newHandler(reg, time.Second)
 
 	for path, want := range map[string]struct {
 		code int

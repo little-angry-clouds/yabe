@@ -41,9 +41,13 @@ func loadDSN(file string, getenv func(string) string) (string, error) {
 }
 
 // newHandler serves /metrics from reg and a short index page.
-func newHandler(reg *prometheus.Registry) http.Handler {
+func newHandler(reg *prometheus.Registry, timeout time.Duration) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{
+		// One scrape at a time: every scrape queries the Bacula catalog.
+		MaxRequestsInFlight: 1,
+		Timeout:             timeout + 5*time.Second,
+	}))
 	mux.HandleFunc("/{$}", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("YABE - Yet Another Bacula Exporter: see /metrics\n"))
 	})
@@ -75,7 +79,8 @@ func main() {
 	reg.MustRegister(collector.New(collector.SQLStore{DB: db}, *timeout, log))
 
 	log.Info("listening", "address", *listen)
-	srv := &http.Server{Addr: *listen, Handler: newHandler(reg), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: *listen, Handler: newHandler(reg, *timeout), ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout: time.Minute, WriteTimeout: *timeout + 15*time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		log.Error("serving", "error", err)
 		os.Exit(1)
